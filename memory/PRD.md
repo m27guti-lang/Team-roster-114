@@ -48,11 +48,18 @@
 - Clasificación con PJ/V/E/D/Pts y mi equipo destacado (componente `Classification.jsx`).
 - Tras el partido (al cerrar): −10 energía a toda mi plantilla (clamp 1–99), +3/+1/+0 puntos a mi equipo y al rival según resultado, jornada avanza, toast con resumen.
 
-### Fase 4 (2026-02 · Monetización)
-- **AdBanner.jsx**: banner publicitario estático simulado (AdMob mock) fijo encima del bottom-nav, visible en todas las pestañas. Brand ficticia "Energy Boost Pro" + CTA "Probar".
-- **RewardedAdModal.jsx**: simulación completa de vídeo recompensado: fase LOADING (1.1s) → PLAYING con countdown de 5s y barra de progreso → DONE con "¡Recompensa otorgada!". Botón "Ver anuncio para recuperar Energía" en pestaña Plantilla; al reclamar la recompensa, restablece la energía de los 11 jugadores a 100.
-- **IAPModal.jsx**: simulación de compra in-app con 3 fases (CONFIRM → PROCESSING 1.8s → SUCCESS). Tarjeta de tienda dorada en Mercado: "+5.000.000 US$ por $4.99". Al confirmar, suma 5M al presupuesto del equipo.
-- Toasts de feedback tras cada acción de monetización.
+### Fase 5 (2026-02 · Optimización + preparación para RN/Expo)
+- **Lógica separada de pantallas** mediante 5 hooks dedicados:
+  - `useFootballManager`: estado central del juego (equipo, formación, mercado, jornada, clasificación) + todas las acciones memoizadas con `useCallback`.
+  - `useMatchPlayback`: reproduce los eventos del partido a 700ms/ev con cleanup garantizado en cada `setTimeout`. Notifica fin exactamente 1 vez (idempotente).
+  - `useRewardedAd`: máquina de estados LOADING→PLAYING→DONE con countdown y cleanup.
+  - `useIAP`: máquina CONFIRM→PROCESSING→SUCCESS con cleanup.
+  - `useStableCallback`: helper que devuelve referencias estables a callbacks (evita re-disparar `useEffect` cuando el padre crea closures nuevas).
+- `MobileApp.jsx` reducido a **103 líneas** de pura composición (antes mezclaba estado + UI).
+- Modales (`PartidoModal`, `RewardedAdModal`, `IAPModal`) ahora son **componentes presentacionales puros**: toda su lógica vive en los hooks correspondientes.
+- **Cero fugas de memoria**: cleanup verificado cerrando el modal del partido a mitad de simulación → 0 errores en consola.
+- Código muerto de la Fase 1 eliminado (Dashboard, TeamSidebar, TeamHeader, SquadTable, PlayerDetail, JsonViewer).
+- **Documentación de migración**: `frontend/README.md` (arquitectura + estructura) y `frontend/MIGRATION_TO_EXPO.md` (guía paso a paso para portar a React Native/Expo: dependencias, tabla de conversión web→RN, ejemplo de `BottomNav` portado, sustitución de mocks por SDKs reales de AdMob/IAP, build & submit).
 
 ## Backlog priorizado
 ### P0 (Fase 5 — esperada)

@@ -1,39 +1,11 @@
-import { useEffect, useRef, useState } from "react";
 import { X, Loader2, Check, CreditCard, ShieldCheck } from "lucide-react";
 import { formatoMoneda } from "@/data/teams";
+import { useIAP } from "@/hooks/useIAP";
 
-// Simulación de pago in-app: PROCESSING → SUCCESS.
-// onPurchase() se invoca al completar el pago.
-
-const FASES = {
-  CONFIRM: "confirm",
-  PROCESSING: "processing",
-  SUCCESS: "success",
-};
-
-export default function IAPModal({
-  onClose,
-  onPurchase,
-  monto, // cantidad de presupuesto a añadir
-  precio, // string "4.99 USD"
-}) {
-  const [fase, setFase] = useState(FASES.CONFIRM);
-  const yaCompradoRef = useRef(false);
-
-  // Transición PROCESSING → SUCCESS
-  useEffect(() => {
-    if (fase !== FASES.PROCESSING) return undefined;
-    const t = setTimeout(() => setFase(FASES.SUCCESS), 1800);
-    return () => clearTimeout(t);
-  }, [fase]);
-
-  // Aplicar compra al entrar en SUCCESS
-  useEffect(() => {
-    if (fase === FASES.SUCCESS && !yaCompradoRef.current) {
-      yaCompradoRef.current = true;
-      onPurchase();
-    }
-  }, [fase, onPurchase]);
+// Modal de IAP puramente presentacional. Estado y timers se delegan al
+// hook useIAP que garantiza cleanup y notificación única.
+export default function IAPModal({ onClose, onPurchase, monto, precio }) {
+  const iap = useIAP({ onPurchase });
 
   return (
     <div
@@ -41,7 +13,7 @@ export default function IAPModal({
       className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 anim-in"
     >
       <div className="w-full max-w-md bg-[#0A0A0A] border border-white/10 relative">
-        {fase !== FASES.PROCESSING && (
+        {!iap.isProcessing && (
           <button
             data-testid="iap-close"
             onClick={onClose}
@@ -51,7 +23,7 @@ export default function IAPModal({
           </button>
         )}
 
-        {fase === FASES.CONFIRM && (
+        {iap.isConfirm && (
           <div className="p-6">
             <div className="w-12 h-12 bg-[#007AFF]/15 border border-[#007AFF]/40 flex items-center justify-center">
               <CreditCard className="w-5 h-5 text-[#007AFF]" />
@@ -95,7 +67,7 @@ export default function IAPModal({
               </button>
               <button
                 data-testid="iap-confirm"
-                onClick={() => setFase(FASES.PROCESSING)}
+                onClick={iap.startPayment}
                 className="px-4 py-3 bg-[#007AFF] hover:bg-[#0a84ff] text-white text-xs uppercase tracking-[0.2em] font-semibold transition-colors"
               >
                 Pagar {precio}
@@ -108,7 +80,7 @@ export default function IAPModal({
           </div>
         )}
 
-        {fase === FASES.PROCESSING && (
+        {iap.isProcessing && (
           <div data-testid="iap-processing" className="p-10 text-center">
             <Loader2 className="w-10 h-10 text-[#007AFF] animate-spin mx-auto" />
             <p className="font-display text-2xl font-extrabold uppercase tracking-tight text-white mt-5">
@@ -120,7 +92,7 @@ export default function IAPModal({
           </div>
         )}
 
-        {fase === FASES.SUCCESS && (
+        {iap.isSuccess && (
           <div data-testid="iap-success" className="p-6">
             <div className="w-12 h-12 bg-[#34C759]/15 border border-[#34C759]/40 flex items-center justify-center">
               <Check className="w-6 h-6 text-[#34C759]" />

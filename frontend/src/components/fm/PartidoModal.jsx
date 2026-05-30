@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useMemo } from "react";
 import { X, Trophy, Frown, Equal, Swords } from "lucide-react";
 import { simularPartido } from "@/lib/matchEngine";
+import { useMatchPlayback } from "@/hooks/useMatchPlayback";
 
 const TICK_MS = 700;
 
@@ -25,6 +26,8 @@ const ICONO_EVENTO = {
   "final":             { dot: "#FFFFFF" },
 };
 
+// Modal puro: la simulación del partido se calcula una sola vez con useMemo
+// y el bucle se delega al hook useMatchPlayback (con cleanup garantizado).
 export default function PartidoModal({
   miNombre,
   miPromedio,
@@ -34,75 +37,33 @@ export default function PartidoModal({
   onClose,
   onFinalizar,
 }) {
-  // Calculamos el partido entero al abrir (resultado determinista por sesión)
-  const partidoRef = useRef(null);
-  if (!partidoRef.current) {
-    partidoRef.current = simularPartido({
-      miNombre,
-      miPromedio,
-      rivalNombre,
-      rivalPromedio,
-    });
-  }
+  const partido = useMemo(
+    () =>
+      simularPartido({
+        miNombre,
+        miPromedio,
+        rivalNombre,
+        rivalPromedio,
+      }),
+    // Los promedios cambian solo entre partidos distintos; useMemo evita
+    // recalcular y mantiene la lista de eventos estable durante el modal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
-  const partido = partidoRef.current;
-  const [visibles, setVisibles] = useState([]); // eventos revelados
-  const [idx, setIdx] = useState(0);
-  const [running, setRunning] = useState(true);
-  const [marcador, setMarcador] = useState({ local: 0, visitante: 0 });
-  const logRef = useRef(null);
-  const yaFinalizadoRef = useRef(false);
-
-  // Bucle de revelado
-  useEffect(() => {
-    if (!running) return undefined;
-    if (idx >= partido.eventos.length) {
-      setRunning(false);
-      return undefined;
-    }
-    const t = setTimeout(() => {
-      const ev = partido.eventos[idx];
-      setVisibles((v) => [...v, ev]);
-      setMarcador({ local: ev.golesLocal, visitante: ev.golesVisitante });
-      setIdx((i) => i + 1);
-    }, TICK_MS);
-    return () => clearTimeout(t);
-  }, [idx, running, partido.eventos]);
-
-  // Auto-scroll del log
-  useEffect(() => {
-    if (logRef.current) {
-      logRef.current.scrollTop = logRef.current.scrollHeight;
-    }
-  }, [visibles]);
-
-  // Cuando termina, aplicar efectos exactamente una vez
-  useEffect(() => {
-    if (!running && idx >= partido.eventos.length && !yaFinalizadoRef.current) {
-      yaFinalizadoRef.current = true;
+  const playback = useMatchPlayback({
+    events: partido.eventos,
+    tickMs: TICK_MS,
+    onFinish: () =>
       onFinalizar({
         resultado: partido.resultado,
         golesLocal: partido.golesLocal,
         golesVisitante: partido.golesVisitante,
-      });
-    }
-  }, [running, idx, partido, onFinalizar]);
+      }),
+  });
 
-  const minutoActual = visibles.length ? visibles[visibles.length - 1].minuto : 0;
-  const terminado = !running && idx >= partido.eventos.length;
-  const tono = terminado ? TONO_RESULTADO[partido.resultado] : null;
-  const IconRes = terminado ? ICONO_RESULTADO[partido.resultado] : null;
-
-  const saltar = () => {
-    // Revelar todo de golpe
-    setVisibles(partido.eventos);
-    setMarcador({
-      local: partido.eventos[partido.eventos.length - 1].golesLocal,
-      visitante: partido.eventos[partido.eventos.length - 1].golesVisitante,
-    });
-    setIdx(partido.eventos.length);
-    setRunning(false);
-  };
+  const tono = playback.finished ? TONO_RESULTADO[partido.resultado] : null;
+  const IconRes = playback.finished ? ICONO_RESULTADO[partido.resultado] : null;
 
   return (
     <div
@@ -132,9 +93,9 @@ export default function PartidoModal({
               data-testid="partido-marcador"
               className="font-display text-4xl font-extrabold tabular-nums text-white flex items-center gap-2"
             >
-              <span data-testid="goles-local">{marcador.local}</span>
+              <span data-testid="goles-local">{playback.score.local}</span>
               <span className="text-zinc-700">·</span>
-              <span data-testid="goles-visitante">{marcador.visitante}</span>
+              <span data-testid="goles-visitante">{playback.score.visitante}</span>
             </div>
             <div className="text-right min-w-0">
               <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Visitante</p>
@@ -153,34 +114,32 @@ export default function PartidoModal({
               data-testid="partido-minuto"
               className="font-mono tabular-nums text-zinc-300"
             >
-              {minutoActual}&apos;
+              {playback.currentMinute}&apos;
             </span>
           </div>
 
-          {/* Barra de progreso */}
           <div className="attr-bar mt-2">
             <span
               style={{
-                width: `${Math.min(100, (minutoActual / 90) * 100)}%`,
+                width: `${Math.min(100, (playback.currentMinute / 90) * 100)}%`,
                 background: "#007AFF",
               }}
             />
           </div>
         </div>
 
-        {/* Log de eventos */}
+        {/* Log de eventos con auto-scroll por CSS */}
         <div
-          ref={logRef}
           data-testid="partido-log"
-          className="flex-1 overflow-y-auto px-5 py-4 space-y-2 bg-[#0A0A0A]"
+          className="flex-1 overflow-y-auto px-5 py-4 space-y-2 bg-[#0A0A0A] flex flex-col"
           style={{ minHeight: "260px" }}
         >
-          {visibles.length === 0 && (
+          {playback.revealed.length === 0 && (
             <p className="text-xs text-zinc-500 uppercase tracking-[0.18em]">
               Arranca el partido...
             </p>
           )}
-          {visibles.map((ev, i) => {
+          {playback.revealed.map((ev, i) => {
             const meta = ICONO_EVENTO[ev.tipo] || ICONO_EVENTO.neutro;
             const esGol = ev.tipo.startsWith("gol-");
             return (
@@ -226,12 +185,11 @@ export default function PartidoModal({
           })}
         </div>
 
-        {/* Footer: skip o resultado final */}
         <div className="border-t border-white/10 bg-[#141414] px-5 py-4">
-          {!terminado ? (
+          {!playback.finished ? (
             <button
               data-testid="partido-skip-btn"
-              onClick={saltar}
+              onClick={playback.skipToEnd}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 border border-white/10 hover:border-white/30 hover:bg-white/5 text-xs uppercase tracking-[0.2em] text-zinc-300 transition-colors"
             >
               <Swords className="w-3.5 h-3.5" />

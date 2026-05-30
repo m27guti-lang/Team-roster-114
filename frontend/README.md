@@ -1,70 +1,160 @@
-# Getting Started with Create React App
+# Football Manager · Mobile (React Web · listo para portar a React Native / Expo)
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Prototipo mobile-first de un Football Manager construido en **React** con
+**Tailwind CSS** y **Shadcn/UI**. La arquitectura está deliberadamente
+preparada para portar a **React Native + Expo** con un esfuerzo mínimo:
+toda la lógica vive en hooks y módulos puros, separados de cualquier API
+DOM o utilidad de Tailwind.
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+## 1. Stack
 
-### `npm start`
+- **React 19** (Create React App + craco)
+- **Tailwind CSS 3.4** (utilidades de layout — sustituibles por `StyleSheet`)
+- **lucide-react** (iconos — sustituible por `lucide-react-native`)
+- **sonner** (toasts — sustituible por `react-native-toast-message`)
+- Sin backend; el estado vive en memoria (preparado para AsyncStorage).
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+---
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## 2. Estructura del código
 
-### `npm test`
+```
+src/
+├── App.js                     # Composición raíz + Toaster
+├── pages/
+│   └── MobileApp.jsx          # Pantalla raíz: SOLO composición
+├── hooks/                     # Lógica de negocio y efectos
+│   ├── useFootballManager.js  # Estado central del juego + acciones
+│   ├── useMatchPlayback.js    # Bucle del partido (timers con cleanup)
+│   ├── useRewardedAd.js       # Anuncio recompensado (loading/play/done)
+│   ├── useIAP.js              # Compra in-app (confirm/processing/success)
+│   └── useStableCallback.js   # Helper: callbacks estables para useEffect
+├── lib/                       # Lógica pura, sin React
+│   ├── formaciones.js         # Tácticas + promedios con bonus
+│   ├── freeAgents.js          # Generador aleatorio de agentes libres
+│   └── matchEngine.js         # Motor de simulación del partido
+├── data/
+│   └── teams.js               # JSON local: 4 equipos × 11 jugadores
+└── components/
+    └── fm/                    # Componentes presentacionales (UI pura)
+        ├── TeamSelector.jsx
+        ├── MobileTopBar.jsx
+        ├── BottomNav.jsx
+        ├── AdBanner.jsx
+        ├── Classification.jsx
+        ├── PartidoModal.jsx
+        ├── RewardedAdModal.jsx
+        ├── IAPModal.jsx
+        └── tabs/
+            ├── PlantillaTab.jsx
+            ├── TacticasTab.jsx
+            ├── MercadoTab.jsx
+            └── PartidoTab.jsx
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+**Regla de oro**: `lib/` y `hooks/` no importan nada de DOM, Tailwind o
+componentes presentacionales → son **100 % portables a React Native** sin
+cambios.
 
-### `npm run build`
+---
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## 3. Hooks de dominio
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+### `useFootballManager()`
+Único punto de verdad del estado del juego. Devuelve:
+```js
+{
+  state: { miEquipo, tabActiva, formacionId, mercado, jornada, rival,
+           tablaOrdenada, equiposBase },
+  actions: { seleccionarEquipo, resetMiEquipo, setTabActiva, setFormacionId,
+             ficharJugador, refrescarMercado, recargarEnergia,
+             comprarPresupuesto, terminarPartido }
+}
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### `useMatchPlayback({ events, tickMs, onFinish })`
+Recorre la lista de eventos del partido a `tickMs` por evento.
+- **Sin fugas de memoria**: el `setTimeout` se cancela en el cleanup
+  de cada efecto (cambio de dependencia o desmontaje).
+- `onFinish` se invoca exactamente **una vez** (controlado por una `useRef`
+  booleana → idempotente).
+- `skipToEnd()` revela todos los eventos restantes y detiene el bucle.
 
-### `npm run eject`
+### `useRewardedAd({ loadMs, videoSeconds, onReward })`
+Máquina de estados LOADING → PLAYING → DONE con countdown.
+Cada `setTimeout` se cancela en el cleanup. La recompensa se entrega
+una sola vez.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+### `useIAP({ processingMs, onPurchase })`
+Máquina de estados CONFIRM → PROCESSING → SUCCESS con cleanup garantizado.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+### `useStableCallback(fn)`
+Devuelve una referencia de función estable que SIEMPRE invoca la última
+versión de `fn`. Evita que `useEffect` se re-dispare cuando el padre crea
+una nueva closure por render.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+---
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## 4. Garantía anti-fugas en el bucle del partido
 
-## Learn More
+```js
+useEffect(() => {
+  if (!running) return undefined;
+  if (idx >= events.length) {
+    setRunning(false);
+    return undefined;
+  }
+  const handle = setTimeout(() => {
+    setRevealed((prev) => [...prev, events[idx]]);
+    setIdx((i) => i + 1);
+  }, tickMs);
+  return () => clearTimeout(handle);   // ← cleanup obligatorio
+}, [idx, running, events, tickMs]);
+```
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+- Solo existe **un timer activo a la vez** (el siguiente se crea en el
+  re-render disparado por el setState anterior).
+- Si el modal se desmonta a mitad del partido (botón cerrar, navegación,
+  hot-reload), React invoca el `return () => clearTimeout(handle)` y no
+  queda ningún temporizador huérfano.
+- La notificación `onFinish` está protegida por una `useRef` para no
+  ejecutarse dos veces aunque React invoque el efecto en StrictMode.
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+---
 
-### Code Splitting
+## 5. Cómo correr en local (web)
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+```bash
+yarn install
+yarn start          # http://localhost:3000
+```
 
-### Analyzing the Bundle Size
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+## 6. Portar a React Native / Expo (guía rápida)
 
-### Making a Progressive Web App
+Sigue las instrucciones detalladas en [`MIGRATION_TO_EXPO.md`](./MIGRATION_TO_EXPO.md).
+Resumen:
+1. `npx create-expo-app football-manager --template blank`
+2. Copiar `src/data/`, `src/lib/`, `src/hooks/` **tal cual** (cero cambios).
+3. Reescribir `src/components/` y `src/pages/` cambiando:
+   - `<div>` → `<View>`
+   - `<p>/<span>` → `<Text>`
+   - `<button>` → `<Pressable>`
+   - clases Tailwind → `StyleSheet.create({...})` o `nativewind`
+   - `lucide-react` → `lucide-react-native`
+   - `sonner` → `react-native-toast-message`
+4. `expo run:ios` / `expo run:android`.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+---
 
-### Advanced Configuration
+## 7. Backlog / Roadmap
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- Persistencia con AsyncStorage (clasificación, plantilla, presupuesto)
+- Recuperación gradual de energía entre jornadas
+- Goleadores asignados a jugadores específicos
+- Lesiones según energía
+- Pack de tienda con 3 SKU
+- Cooldown anti-abuso en el anuncio recompensado
