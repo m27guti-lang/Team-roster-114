@@ -48,18 +48,25 @@
 - Clasificación con PJ/V/E/D/Pts y mi equipo destacado (componente `Classification.jsx`).
 - Tras el partido (al cerrar): −10 energía a toda mi plantilla (clamp 1–99), +3/+1/+0 puntos a mi equipo y al rival según resultado, jornada avanza, toast con resumen.
 
+### Fase 4 (2026-02 · Monetización)
+- **AdBanner.jsx**: banner publicitario estático simulado (AdMob mock) fijo encima del bottom-nav, visible en todas las pestañas. Brand ficticia "Energy Boost Pro" + CTA "Probar".
+- **RewardedAdModal.jsx**: simulación completa de vídeo recompensado: fase LOADING (1.1s) → PLAYING con countdown de 5s y barra de progreso → DONE con "¡Recompensa otorgada!". Botón "Ver anuncio para recuperar Energía" en pestaña Plantilla; al reclamar la recompensa, restablece la energía de los 11 jugadores a 100.
+- **IAPModal.jsx**: simulación de compra in-app con 3 fases (CONFIRM → PROCESSING 1.8s → SUCCESS). Tarjeta de tienda dorada en Mercado: "+5.000.000 US$ por $4.99". Al confirmar, suma 5M al presupuesto del equipo.
+- Toasts de feedback tras cada acción de monetización.
+
 ## Backlog priorizado
-### P0 (Fase 4 — esperada)
-- Recuperación de energía entre jornadas (descansos, entrenamiento)
-- Persistencia (localStorage o MongoDB) para mantener clasificación entre recargas
+### P0 (Fase 5 — esperada)
+- Persistencia en localStorage para que clasificación, jornada, plantilla y presupuesto sobrevivan al refresh
+- Recuperación gradual de energía entre jornadas (alternativa al anuncio recompensado)
 ### P1
-- Detalle de partido: goleadores específicos por jugador
+- Detalle de partido: goleadores específicos por jugador (estilo "estrella de la jornada")
 - Lesiones (probabilidad si energía baja)
 - Liguilla completa (todos contra todos, no solo rival rotativo)
+- Pack de tienda con varios SKU ($1.99 / $4.99 / $9.99)
 ### P2
 - Estadísticas individuales acumuladas
-- Mercado dinámico con ofertas de otros clubes
 - Editor de XI titular vs suplentes
+- Frecuencia/cooldown del anuncio recompensado (anti-abuso)
 
 ## Next tasks
-- Esperar prompt 4 del usuario (probablemente recuperación de energía o persistencia)
+- Esperar prompt 5 del usuario (probablemente persistencia o sistema de recuperación)

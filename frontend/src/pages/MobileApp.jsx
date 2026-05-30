@@ -5,6 +5,7 @@ import { puntosPartido } from "@/lib/matchEngine";
 import TeamSelector from "@/components/fm/TeamSelector";
 import MobileTopBar from "@/components/fm/MobileTopBar";
 import BottomNav from "@/components/fm/BottomNav";
+import AdBanner from "@/components/fm/AdBanner";
 import PlantillaTab from "@/components/fm/tabs/PlantillaTab";
 import TacticasTab from "@/components/fm/tabs/TacticasTab";
 import MercadoTab from "@/components/fm/tabs/MercadoTab";
@@ -94,6 +95,26 @@ export default function MobileApp() {
     });
   };
 
+  const recargarEnergia = () => {
+    setMiEquipo((eq) => ({
+      ...eq,
+      plantilla: eq.plantilla.map((j) => ({ ...j, energia: 100 })),
+    }));
+    toast.success("¡Energía restaurada!", {
+      description: "Todos tus jugadores han recuperado el 100% de energía.",
+    });
+  };
+
+  const comprarPresupuesto = (monto) => {
+    setMiEquipo((eq) => ({
+      ...eq,
+      presupuesto: eq.presupuesto + monto,
+    }));
+    toast.success("Pago aceptado", {
+      description: `+${formatoMoneda(monto)} añadidos a tu presupuesto.`,
+    });
+  };
+
   const terminarPartido = ({ resultado, golesLocal, golesVisitante }) => {
     if (!miEquipo || !rival) return;
     const { mios, rivales } = puntosPartido(resultado);
@@ -172,7 +193,7 @@ export default function MobileApp() {
     if (!miEquipo) return null;
     switch (tabActiva) {
       case "plantilla":
-        return <PlantillaTab equipo={miEquipo} />;
+        return <PlantillaTab equipo={miEquipo} onRecargarEnergia={recargarEnergia} />;
       case "tacticas":
         return (
           <TacticasTab
@@ -188,6 +209,7 @@ export default function MobileApp() {
             presupuesto={miEquipo.presupuesto}
             onFichar={ficharJugador}
             onRefrescar={refrescarMercado}
+            onComprarPresupuesto={comprarPresupuesto}
           />
         );
       case "partido":
@@ -217,12 +239,13 @@ export default function MobileApp() {
       data-testid="mobile-app-root"
       className="min-h-screen w-full bg-[#0A0A0A] text-white flex justify-center"
     >
-      <div className="w-full max-w-md min-h-screen flex flex-col pb-40 sm:pb-24 relative">
+      <div className="w-full max-w-md min-h-screen flex flex-col pb-52 sm:pb-40 relative">
         <MobileTopBar
           equipo={miEquipo}
           onChangeTeam={() => setMiEquipo(null)}
         />
         <main className="flex-1">{contenido}</main>
+        <AdBanner />
         <BottomNav active={tabActiva} onChange={setTabActiva} />
       </div>
     </div>

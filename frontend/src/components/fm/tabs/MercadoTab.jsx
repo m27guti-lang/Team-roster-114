@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { formatoMoneda, POSICION_LABEL } from "@/data/teams";
-import { RefreshCw, Plus, Lock } from "lucide-react";
+import { RefreshCw, Plus, Lock, Coins, Zap } from "lucide-react";
+import IAPModal from "@/components/fm/IAPModal";
 
 const POS_COLOR = {
   POR: "#FFCC00",
@@ -7,6 +9,9 @@ const POS_COLOR = {
   MED: "#007AFF",
   DEL: "#FF3B30",
 };
+
+const IAP_MONTO = 5000000;
+const IAP_PRECIO = "$4.99";
 
 const MicroAttr = ({ label, value, color }) => (
   <div className="flex-1">
@@ -88,7 +93,19 @@ const AgenteCard = ({ agente, asequible, onFichar }) => {
   );
 };
 
-export default function MercadoTab({ mercado, presupuesto, onFichar, onRefrescar }) {
+export default function MercadoTab({
+  mercado,
+  presupuesto,
+  onFichar,
+  onRefrescar,
+  onComprarPresupuesto,
+}) {
+  const [iapOpen, setIapOpen] = useState(false);
+
+  const handlePurchase = () => {
+    onComprarPresupuesto(IAP_MONTO);
+  };
+
   return (
     <section data-testid="tab-content-mercado" className="anim-in">
       <div className="px-5 pt-6 pb-3 flex items-end justify-between">
@@ -111,6 +128,42 @@ export default function MercadoTab({ mercado, presupuesto, onFichar, onRefrescar
         </button>
       </div>
 
+      {/* Tienda · compra in-app de presupuesto */}
+      <div className="px-5 mb-4">
+        <div
+          data-testid="tienda-presupuesto"
+          className="border border-[#FFCC00]/30 bg-gradient-to-br from-[#1a1500] to-[#141414] p-4 relative overflow-hidden"
+        >
+          <span className="absolute top-2 right-3 text-[9px] uppercase tracking-[0.18em] font-bold text-black bg-[#FFCC00] px-1.5 py-0.5">
+            Tienda
+          </span>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-[#FFCC00]/15 border border-[#FFCC00]/40 flex items-center justify-center shrink-0">
+              <Coins className="w-5 h-5 text-[#FFCC00]" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-display text-lg font-extrabold uppercase tracking-tight leading-tight">
+                +{formatoMoneda(IAP_MONTO)}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                Inyecta capital instantáneo para fichajes premium.
+              </p>
+            </div>
+          </div>
+          <button
+            data-testid="comprar-presupuesto-btn"
+            onClick={() => setIapOpen(true)}
+            className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-[#FFCC00] hover:bg-[#e8b800] text-black text-xs font-bold uppercase tracking-[0.2em] transition-colors"
+          >
+            <Zap className="w-3.5 h-3.5 fill-current" />
+            Comprar por {IAP_PRECIO}
+          </button>
+          <p className="text-[10px] text-zinc-600 text-center mt-2 uppercase tracking-[0.15em]">
+            Pago in-app · Simulación
+          </p>
+        </div>
+      </div>
+
       <div className="px-5 space-y-3">
         {mercado.length === 0 ? (
           <div className="border border-dashed border-white/10 px-5 py-12 text-center">
@@ -130,6 +183,15 @@ export default function MercadoTab({ mercado, presupuesto, onFichar, onRefrescar
           ))
         )}
       </div>
+
+      {iapOpen && (
+        <IAPModal
+          onClose={() => setIapOpen(false)}
+          onPurchase={handlePurchase}
+          monto={IAP_MONTO}
+          precio={IAP_PRECIO}
+        />
+      )}
     </section>
   );
 }
