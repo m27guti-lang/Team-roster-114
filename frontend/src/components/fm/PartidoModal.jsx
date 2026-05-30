@@ -26,6 +26,52 @@ const ICONO_EVENTO = {
   "final":             { dot: "#FFFFFF" },
 };
 
+// Sub-componente puro para una fila del log. Encapsula los estilos por
+// tipo de evento y reduce la complejidad ciclomática del modal padre.
+function LogEvent({ ev, index }) {
+  const meta = ICONO_EVENTO[ev.tipo] || ICONO_EVENTO.neutro;
+  const esGol = ev.tipo.startsWith("gol-");
+  const esFinal = ev.tipo === "final";
+
+  let containerClass = "flex items-start gap-3 anim-in";
+  let containerStyle = {};
+  if (esGol) {
+    containerClass += " border-l-2 pl-3 py-1";
+    containerStyle = {
+      borderLeftColor: meta.dot,
+      background:
+        ev.tipo === "gol-local"
+          ? "rgba(52,199,89,0.06)"
+          : "rgba(255,59,48,0.06)",
+    };
+  } else if (esFinal) {
+    containerClass += " border-l-2 pl-3 py-2 border-white";
+  }
+
+  let textClass = "text-sm leading-snug ";
+  if (esGol) {
+    textClass += "text-white font-display font-bold uppercase tracking-tight";
+  } else if (esFinal) {
+    textClass += "text-white font-display font-extrabold uppercase tracking-tight";
+  } else {
+    textClass += "text-zinc-400";
+  }
+
+  return (
+    <div
+      data-testid={`partido-evento-${index}`}
+      className={containerClass}
+      style={containerStyle}
+    >
+      <span
+        className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ background: meta.dot }}
+      />
+      <p className={textClass}>{ev.mensaje}</p>
+    </div>
+  );
+}
+
 // Modal puro: la simulación del partido se calcula una sola vez con useMemo
 // y el bucle se delega al hook useMatchPlayback (con cleanup garantizado).
 export default function PartidoModal({
@@ -139,50 +185,9 @@ export default function PartidoModal({
               Arranca el partido...
             </p>
           )}
-          {playback.revealed.map((ev, i) => {
-            const meta = ICONO_EVENTO[ev.tipo] || ICONO_EVENTO.neutro;
-            const esGol = ev.tipo.startsWith("gol-");
-            return (
-              <div
-                key={i}
-                data-testid={`partido-evento-${i}`}
-                className={`flex items-start gap-3 anim-in ${
-                  esGol
-                    ? "border-l-2 pl-3 py-1"
-                    : ev.tipo === "final"
-                    ? "border-l-2 pl-3 py-2 border-white"
-                    : ""
-                }`}
-                style={
-                  esGol
-                    ? {
-                        borderLeftColor: meta.dot,
-                        background:
-                          ev.tipo === "gol-local"
-                            ? "rgba(52,199,89,0.06)"
-                            : "rgba(255,59,48,0.06)",
-                      }
-                    : {}
-                }
-              >
-                <span
-                  className="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ background: meta.dot }}
-                />
-                <p
-                  className={`text-sm leading-snug ${
-                    esGol
-                      ? "text-white font-display font-bold uppercase tracking-tight"
-                      : ev.tipo === "final"
-                      ? "text-white font-display font-extrabold uppercase tracking-tight"
-                      : "text-zinc-400"
-                  }`}
-                >
-                  {ev.mensaje}
-                </p>
-              </div>
-            );
-          })}
+          {playback.revealed.map((ev, i) => (
+            <LogEvent key={ev.id} ev={ev} index={i} />
+          ))}
         </div>
 
         <div className="border-t border-white/10 bg-[#141414] px-5 py-4">

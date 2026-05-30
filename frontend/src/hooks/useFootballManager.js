@@ -27,6 +27,36 @@ const ordenarTabla = (tabla) =>
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+// Helpers que sustituyen los ternarios anidados dentro de `terminarPartido`.
+const tituloResultado = (resultado) => {
+  if (resultado === "victoria") return "¡Victoria!";
+  if (resultado === "derrota") return "Derrota";
+  return "Empate";
+};
+
+const descripcionPuntos = (resultado) => {
+  if (resultado === "victoria") return "+3 pts";
+  if (resultado === "empate") return "+1 pt";
+  return "+0 pts";
+};
+
+// Devuelve el resultado opuesto desde la perspectiva del rival.
+const resultadoDesdeRival = (resultado) => {
+  if (resultado === "victoria") return "derrota";
+  if (resultado === "derrota") return "victoria";
+  return "empate";
+};
+
+// Acumula PJ/V/E/D/Pts a una fila de la clasificación según el resultado.
+const aplicarResultadoEnFila = (row, resultado, ptsGanados) => ({
+  ...row,
+  pj: row.pj + 1,
+  v: row.v + (resultado === "victoria" ? 1 : 0),
+  e: row.e + (resultado === "empate" ? 1 : 0),
+  d: row.d + (resultado === "derrota" ? 1 : 0),
+  pts: row.pts + ptsGanados,
+});
+
 // Hook único que concentra TODA la lógica de estado del juego.
 // Las pantallas se vuelven puramente presentacionales y consumen
 // `state` + `actions` desde este hook.
@@ -138,30 +168,10 @@ export function useFootballManager() {
         prev.map((row) => {
           if (!miEquipo) return row;
           if (row.equipoId === miEquipo.id) {
-            return {
-              ...row,
-              pj: row.pj + 1,
-              v: row.v + (resultado === "victoria" ? 1 : 0),
-              e: row.e + (resultado === "empate" ? 1 : 0),
-              d: row.d + (resultado === "derrota" ? 1 : 0),
-              pts: row.pts + mios,
-            };
+            return aplicarResultadoEnFila(row, resultado, mios);
           }
           if (row.equipoId === rival.id) {
-            const rivalRes =
-              resultado === "victoria"
-                ? "derrota"
-                : resultado === "derrota"
-                ? "victoria"
-                : "empate";
-            return {
-              ...row,
-              pj: row.pj + 1,
-              v: row.v + (rivalRes === "victoria" ? 1 : 0),
-              e: row.e + (rivalRes === "empate" ? 1 : 0),
-              d: row.d + (rivalRes === "derrota" ? 1 : 0),
-              pts: row.pts + rivales,
-            };
+            return aplicarResultadoEnFila(row, resultadoDesdeRival(resultado), rivales);
           }
           return row;
         })
@@ -169,20 +179,8 @@ export function useFootballManager() {
 
       setJornada((j) => j + 1);
 
-      const titulo =
-        resultado === "victoria"
-          ? "¡Victoria!"
-          : resultado === "derrota"
-          ? "Derrota"
-          : "Empate";
-      toast(titulo, {
-        description: `${miEquipo?.nombre ?? ""} ${golesLocal} - ${golesVisitante} ${rival.nombre} · ${
-          resultado === "victoria"
-            ? "+3 pts"
-            : resultado === "empate"
-            ? "+1 pt"
-            : "+0 pts"
-        } · −10 energía`,
+      toast(tituloResultado(resultado), {
+        description: `${miEquipo?.nombre ?? ""} ${golesLocal} - ${golesVisitante} ${rival.nombre} · ${descripcionPuntos(resultado)} · −10 energía`,
       });
     },
     [miEquipo]

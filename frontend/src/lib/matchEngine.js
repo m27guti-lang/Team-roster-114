@@ -158,7 +158,7 @@ export const simularPartido = ({
   });
 
   return {
-    eventos,
+    eventos: eventos.map((ev, i) => ({ ...ev, id: `ev-${i}-${ev.minuto}-${ev.tipo}` })),
     golesLocal,
     golesVisitante,
     resultado,
