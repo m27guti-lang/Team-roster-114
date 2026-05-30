@@ -41,18 +41,25 @@
 - **Partido**: tarjeta de setup táctico actual + botón grande "Jugar Próximo Partido". Click → modal "Próximamente en Fase 3" con lectura previa (mejor atributo).
 - Bottom nav levantado 64px en mobile para no chocar con el badge "Made with Emergent"
 
+### Fase 3 (2026-02)
+- Motor de partido `src/lib/matchEngine.js`: 9 ventanas de 10 minutos. En cada ventana compara `Ataque + rand` contra `Defensa + rand` del rival (y simétrico). Genera narración (goles, ocasiones, neutros) y resultado final.
+- Modal de partido en vivo `PartidoModal.jsx`: marcador en tiempo real, barra de progreso de 90', log con eventos revelados cada 700ms, botón "Saltar al final".
+- Rival rotativo entre los otros 3 equipos según la jornada actual.
+- Clasificación con PJ/V/E/D/Pts y mi equipo destacado (componente `Classification.jsx`).
+- Tras el partido (al cerrar): −10 energía a toda mi plantilla (clamp 1–99), +3/+1/+0 puntos a mi equipo y al rival según resultado, jornada avanza, toast con resumen.
+
 ## Backlog priorizado
-### P0 (Fase 3 — esperada)
-- Simulación de partido (rival aleatorio, narración, marcador en vivo, consumo de energía)
-- Recuperación de energía entre partidos
+### P0 (Fase 4 — esperada)
+- Recuperación de energía entre jornadas (descansos, entrenamiento)
+- Persistencia (localStorage o MongoDB) para mantener clasificación entre recargas
 ### P1
-- Persistencia (localStorage o MongoDB)
-- Tabla de liga con resultados acumulados
-- Editor de alineación titular vs suplentes
+- Detalle de partido: goleadores específicos por jugador
+- Lesiones (probabilidad si energía baja)
+- Liguilla completa (todos contra todos, no solo rival rotativo)
 ### P2
-- Estadísticas individuales (goles, asistencias, partidos)
+- Estadísticas individuales acumuladas
 - Mercado dinámico con ofertas de otros clubes
-- Lesiones y suspensiones
+- Editor de XI titular vs suplentes
 
 ## Next tasks
-- Esperar prompt 3 del usuario (probablemente simulación de partido)
+- Esperar prompt 4 del usuario (probablemente recuperación de energía o persistencia)
