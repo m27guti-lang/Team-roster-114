@@ -1,0 +1,83 @@
+{
+  "theme": "dark",
+  "archetype": "Performance Pro (Elite Athleticism & Precision)",
+  "language": "es",
+  "typography": {
+    "headings": {
+      "family": "Barlow Condensed, sans-serif",
+      "weights": ["600", "800"],
+      "tracking": "tracking-tight",
+      "casing": "uppercase"
+    },
+    "body": {
+      "family": "Inter, sans-serif",
+      "weights": ["400", "500"]
+    },
+    "rules": "Headlines must use tight letter spacing. Use uppercase for labels and small headings with wide tracking (tracking-[0.2em])."
+  },
+  "colors": {
+    "background": {
+      "main": "#0A0A0A",
+      "surface": "#141414",
+      "surface_hover": "#1F1F1F"
+    },
+    "text": {
+      "primary": "#FFFFFF",
+      "secondary": "#A1A1AA",
+      "muted": "#71717A"
+    },
+    "brand": {
+      "primary": "#007AFF",
+      "accent": "#FF3B30"
+    },
+    "attributes": {
+      "ataque": "#FF3B30",
+      "creacion": "#007AFF",
+      "defensa": "#FFCC00",
+      "energia": "#34C759"
+    }
+  },
+  "layout": {
+    "grid": "Control Room Grid",
+    "spacing": "Generous Spacing Philosophy. Use p-6 or p-8 for cards.",
+    "border_radius": "rounded-none or max 4px",
+    "borders": "1px solid stroke (border-white/10) instead of soft shadows.",
+    "structure": "Sidebar or top tabs for team selection, main area for squad visualization in a dense list/grid."
+  },
+  "components_strategy": {
+    "cards": "Flat background (#141414), 1px subtle border. No heavy shadows.",
+    "buttons": "High-saturation accent blocks. Solid primary color (#007AFF) for active states.",
+    "progress_bars": "Use flat colors based on the attribute type. No gradients.",
+    "tables_lists": "Dense, highly scannable rows. Use alternating row colors or subtle borders."
+  },
+  "data_structure": {
+    "type": "Local JSON variable",
+    "model": "4 fictive teams, budget $10,000,000, 11 players each (ID, Nombre, Edad, Posicion, Ataque, Creacion, Defensa, Energia)",
+    "instructions": "Create 4 teams with 11 players each in a local JavaScript file (e.g. `src/data/teams.js`). Follow the exact structure requested. Use position enums: POR, DEF, MED, DEL."
+  },
+  "media": {
+    "backgrounds": [
+      {
+        "url": "https://static.prod-images.emergentagent.com/jobs/a94058ff-1c19-4e64-a1bb-8eb59d70d13d/images/6e636f728f2d7ad43179e0aa8fb7c7c55060fa83afcfa018d87a2b0874d7bd3c.png",
+        "description": "Tactical pitch for hero section or subtle background overlay",
+        "category": "background"
+      },
+      {
+        "url": "https://images.pexels.com/photos/35898730/pexels-photo-35898730.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Stadium lights background for immersive sections",
+        "category": "background"
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Use Tailwind CSS for all styling.",
+    "Install and use 'lucide-react' for icons.",
+    "Include Google Fonts 'Barlow Condensed' and 'Inter' in index.html.",
+    "Create a local JS variable `equipos` containing the 4 teams in `src/data/teams.js`.",
+    "Build a main dashboard view that defaults to the first team.",
+    "Use Shadcn UI components (like Progress, Card, Table) for visualization.",
+    "Ensure the UI is entirely in Spanish as requested.",
+    "Set the app background to dark mode by default (`bg-[#0A0A0A] text-white`).",
+    "Add `data-testid` to all interactive elements."
+  ]
+}
