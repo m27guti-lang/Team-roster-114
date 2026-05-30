@@ -26,8 +26,6 @@ const ICONO_EVENTO = {
   "final":             { dot: "#FFFFFF" },
 };
 
-// Sub-componente puro para una fila del log. Encapsula los estilos por
-// tipo de evento y reduce la complejidad ciclomática del modal padre.
 function LogEvent({ ev, index }) {
   const meta = ICONO_EVENTO[ev.tipo] || ICONO_EVENTO.neutro;
   const esGol = ev.tipo.startsWith("gol-");
@@ -72,8 +70,119 @@ function LogEvent({ ev, index }) {
   );
 }
 
-// Modal puro: la simulación del partido se calcula una sola vez con useMemo
-// y el bucle se delega al hook useMatchPlayback (con cleanup garantizado).
+function MatchScoreboard({
+  miNombre,
+  rivalNombre,
+  formacion,
+  score,
+  currentMinute,
+  onClose,
+}) {
+  return (
+    <div className="px-5 pt-5 pb-4 border-b border-white/10 bg-[#141414] relative">
+      <button
+        data-testid="partido-modal-close"
+        onClick={onClose}
+        className="absolute top-3 right-3 text-zinc-500 hover:text-white p-1"
+      >
+        <X className="w-4 h-4" />
+      </button>
+
+      <p className="label-tracked text-[#007AFF]">En vivo</p>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mt-3">
+        <div className="text-left min-w-0">
+          <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Local</p>
+          <p className="font-display font-extrabold uppercase tracking-tight text-sm leading-tight truncate">
+            {miNombre}
+          </p>
+        </div>
+        <div
+          data-testid="partido-marcador"
+          className="font-display text-4xl font-extrabold tabular-nums text-white flex items-center gap-2"
+        >
+          <span data-testid="goles-local">{score.local}</span>
+          <span className="text-zinc-700">·</span>
+          <span data-testid="goles-visitante">{score.visitante}</span>
+        </div>
+        <div className="text-right min-w-0">
+          <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Visitante</p>
+          <p className="font-display font-extrabold uppercase tracking-tight text-sm leading-tight truncate">
+            {rivalNombre}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-500">
+        <span>
+          Formación{" "}
+          <span className="text-white font-mono">{formacion.nombre}</span> · {formacion.estilo}
+        </span>
+        <span
+          data-testid="partido-minuto"
+          className="font-mono tabular-nums text-zinc-300"
+        >
+          {currentMinute}&apos;
+        </span>
+      </div>
+
+      <div className="attr-bar mt-2">
+        <span
+          style={{
+            width: `${Math.min(100, (currentMinute / 90) * 100)}%`,
+            background: "#007AFF",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function MatchFooter({ playback, resultado, onClose }) {
+  if (!playback.finished) {
+    return (
+      <button
+        data-testid="partido-skip-btn"
+        onClick={playback.skipToEnd}
+        className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 border border-white/10 hover:border-white/30 hover:bg-white/5 text-xs uppercase tracking-[0.2em] text-zinc-300 transition-colors"
+      >
+        <Swords className="w-3.5 h-3.5" />
+        Saltar al final
+      </button>
+    );
+  }
+
+  const tono = TONO_RESULTADO[resultado];
+  const IconRes = ICONO_RESULTADO[resultado];
+
+  return (
+    <div data-testid="partido-resultado" className="space-y-3">
+      <div className="flex items-center gap-3">
+        <IconRes className="w-6 h-6" style={{ color: tono.color }} />
+        <div className="flex-1">
+          <p
+            className="font-display text-2xl font-extrabold uppercase tracking-tight"
+            style={{ color: tono.color }}
+          >
+            {tono.label}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-0.5">
+            Aplicado: −10 energía a toda la plantilla
+            {resultado === "victoria" && " · +3 puntos clasificación"}
+            {resultado === "empate" && " · +1 punto clasificación"}
+          </p>
+        </div>
+      </div>
+      <button
+        data-testid="partido-ok-btn"
+        onClick={onClose}
+        className="w-full px-4 py-3 bg-white text-black font-semibold text-xs uppercase tracking-[0.2em] hover:bg-zinc-200 transition-colors"
+      >
+        Continuar
+      </button>
+    </div>
+  );
+}
+
 export default function PartidoModal({
   miNombre,
   miPromedio,
@@ -85,14 +194,8 @@ export default function PartidoModal({
 }) {
   const partido = useMemo(
     () =>
-      simularPartido({
-        miNombre,
-        miPromedio,
-        rivalNombre,
-        rivalPromedio,
-      }),
-    // Los promedios cambian solo entre partidos distintos; useMemo evita
-    // recalcular y mantiene la lista de eventos estable durante el modal.
+      simularPartido({ miNombre, miPromedio, rivalNombre, rivalPromedio }),
+    // Eventos calculados una sola vez por sesión del modal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
@@ -108,73 +211,21 @@ export default function PartidoModal({
       }),
   });
 
-  const tono = playback.finished ? TONO_RESULTADO[partido.resultado] : null;
-  const IconRes = playback.finished ? ICONO_RESULTADO[partido.resultado] : null;
-
   return (
     <div
       data-testid="partido-modal"
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-stretch sm:items-center justify-center sm:p-4 anim-in"
     >
       <div className="w-full max-w-md bg-[#0A0A0A] border border-white/10 flex flex-col max-h-screen sm:max-h-[90vh]">
-        {/* Cabecera con marcador */}
-        <div className="px-5 pt-5 pb-4 border-b border-white/10 bg-[#141414] relative">
-          <button
-            data-testid="partido-modal-close"
-            onClick={onClose}
-            className="absolute top-3 right-3 text-zinc-500 hover:text-white p-1"
-          >
-            <X className="w-4 h-4" />
-          </button>
+        <MatchScoreboard
+          miNombre={miNombre}
+          rivalNombre={rivalNombre}
+          formacion={formacion}
+          score={playback.score}
+          currentMinute={playback.currentMinute}
+          onClose={onClose}
+        />
 
-          <p className="label-tracked text-[#007AFF]">En vivo</p>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mt-3">
-            <div className="text-left min-w-0">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Local</p>
-              <p className="font-display font-extrabold uppercase tracking-tight text-sm leading-tight truncate">
-                {miNombre}
-              </p>
-            </div>
-            <div
-              data-testid="partido-marcador"
-              className="font-display text-4xl font-extrabold tabular-nums text-white flex items-center gap-2"
-            >
-              <span data-testid="goles-local">{playback.score.local}</span>
-              <span className="text-zinc-700">·</span>
-              <span data-testid="goles-visitante">{playback.score.visitante}</span>
-            </div>
-            <div className="text-right min-w-0">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Visitante</p>
-              <p className="font-display font-extrabold uppercase tracking-tight text-sm leading-tight truncate">
-                {rivalNombre}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-500">
-            <span>
-              Formación{" "}
-              <span className="text-white font-mono">{formacion.nombre}</span> · {formacion.estilo}
-            </span>
-            <span
-              data-testid="partido-minuto"
-              className="font-mono tabular-nums text-zinc-300"
-            >
-              {playback.currentMinute}&apos;
-            </span>
-          </div>
-
-          <div className="attr-bar mt-2">
-            <span
-              style={{
-                width: `${Math.min(100, (playback.currentMinute / 90) * 100)}%`,
-                background: "#007AFF",
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Log de eventos con auto-scroll por CSS */}
         <div
           data-testid="partido-log"
           className="flex-1 overflow-y-auto px-5 py-4 space-y-2 bg-[#0A0A0A] flex flex-col"
@@ -191,42 +242,11 @@ export default function PartidoModal({
         </div>
 
         <div className="border-t border-white/10 bg-[#141414] px-5 py-4">
-          {!playback.finished ? (
-            <button
-              data-testid="partido-skip-btn"
-              onClick={playback.skipToEnd}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 border border-white/10 hover:border-white/30 hover:bg-white/5 text-xs uppercase tracking-[0.2em] text-zinc-300 transition-colors"
-            >
-              <Swords className="w-3.5 h-3.5" />
-              Saltar al final
-            </button>
-          ) : (
-            <div data-testid="partido-resultado" className="space-y-3">
-              <div className="flex items-center gap-3">
-                {IconRes && <IconRes className="w-6 h-6" style={{ color: tono.color }} />}
-                <div className="flex-1">
-                  <p
-                    className="font-display text-2xl font-extrabold uppercase tracking-tight"
-                    style={{ color: tono.color }}
-                  >
-                    {tono.label}
-                  </p>
-                  <p className="text-[11px] text-zinc-500 mt-0.5">
-                    Aplicado: −10 energía a toda la plantilla
-                    {partido.resultado === "victoria" && " · +3 puntos clasificación"}
-                    {partido.resultado === "empate" && " · +1 punto clasificación"}
-                  </p>
-                </div>
-              </div>
-              <button
-                data-testid="partido-ok-btn"
-                onClick={onClose}
-                className="w-full px-4 py-3 bg-white text-black font-semibold text-xs uppercase tracking-[0.2em] hover:bg-zinc-200 transition-colors"
-              >
-                Continuar
-              </button>
-            </div>
-          )}
+          <MatchFooter
+            playback={playback}
+            resultado={partido.resultado}
+            onClose={onClose}
+          />
         </div>
       </div>
     </div>

@@ -45,6 +45,112 @@ const NARRACION_NEUTRA = [
 const aplicarTokens = (txt, team, min) =>
   txt.replace("{team}", team).replace("{min}", String(min));
 
+// Calcula tiradas y diferencias para un equipo atacante vs defensor.
+const calcularDuelo = (atacante, defensa) => ({
+  ataque: atacante + rand(0, 35),
+  defensa: defensa + rand(0, 25),
+});
+
+// Construye el evento de gol para un lado concreto.
+const eventoGol = ({ lado, minuto, equipoNombre, golesLocal, golesVisitante }) => {
+  const narracion =
+    lado === "local" ? NARRACION_GOL_LOCAL : NARRACION_GOL_VISITANTE;
+  return {
+    minuto,
+    tipo: lado === "local" ? "gol-local" : "gol-visitante",
+    mensaje: `Minuto ${minuto}: ${aplicarTokens(
+      pickOne(narracion),
+      equipoNombre,
+      minuto
+    )}`,
+    golesLocal,
+    golesVisitante,
+  };
+};
+
+const eventoOcasion = ({ lado, minuto, equipoNombre, golesLocal, golesVisitante }) => ({
+  minuto,
+  tipo: lado === "local" ? "ocasion-local" : "ocasion-visitante",
+  mensaje: aplicarTokens(
+    pickOne(lado === "local" ? NARRACION_CHANCE_LOCAL : NARRACION_CHANCE_VISITANTE),
+    equipoNombre,
+    minuto
+  ),
+  golesLocal,
+  golesVisitante,
+});
+
+const eventoNeutro = ({ minuto, golesLocal, golesVisitante }) => ({
+  minuto,
+  tipo: "neutro",
+  mensaje: aplicarTokens(pickOne(NARRACION_NEUTRA), "", minuto),
+  golesLocal,
+  golesVisitante,
+});
+
+// Resuelve una ventana de 10 minutos. Devuelve el evento generado y los
+// nuevos goles totales tras esa ventana.
+const resolverVentana = ({
+  ventana,
+  miPromedio,
+  rivalPromedio,
+  miNombre,
+  rivalNombre,
+  golesLocal,
+  golesVisitante,
+}) => {
+  const minuto = ventana * 10 - rand(0, 9);
+
+  const ataqueLocal = calcularDuelo(miPromedio.ataque, rivalPromedio.defensa);
+  const ataqueVisitante = calcularDuelo(
+    rivalPromedio.ataque,
+    miPromedio.defensa
+  );
+
+  const jugadas = [
+    { lado: "local", diff: ataqueLocal.ataque - ataqueLocal.defensa, equipo: miNombre },
+    { lado: "visitante", diff: ataqueVisitante.ataque - ataqueVisitante.defensa, equipo: rivalNombre },
+  ].sort((a, b) => b.diff - a.diff);
+
+  const mejor = jugadas[0];
+
+  if (mejor.diff > 20) {
+    const nuevoLocal = golesLocal + (mejor.lado === "local" ? 1 : 0);
+    const nuevoVisitante = golesVisitante + (mejor.lado === "visitante" ? 1 : 0);
+    return {
+      evento: eventoGol({
+        lado: mejor.lado,
+        minuto,
+        equipoNombre: mejor.equipo,
+        golesLocal: nuevoLocal,
+        golesVisitante: nuevoVisitante,
+      }),
+      golesLocal: nuevoLocal,
+      golesVisitante: nuevoVisitante,
+    };
+  }
+
+  if (mejor.diff > 8) {
+    return {
+      evento: eventoOcasion({
+        lado: mejor.lado,
+        minuto,
+        equipoNombre: mejor.equipo,
+        golesLocal,
+        golesVisitante,
+      }),
+      golesLocal,
+      golesVisitante,
+    };
+  }
+
+  return {
+    evento: eventoNeutro({ minuto, golesLocal, golesVisitante }),
+    golesLocal,
+    golesVisitante,
+  };
+};
+
 // Devuelve la lista de eventos del partido y el resultado final.
 //
 // miPromedio / rivalPromedio: objetos {ataque, creacion, defensa, energia} 1-99
@@ -58,96 +164,25 @@ export const simularPartido = ({
   let golesLocal = 0;
   let golesVisitante = 0;
 
-  // 9 ventanas de 10' (10, 20, ..., 90)
   for (let ventana = 1; ventana <= 9; ventana += 1) {
-    const minuto = ventana * 10 - rand(0, 9);
-
-    // Tirada ofensiva local vs defensa visitante
-    const tiradaMia = miPromedio.ataque + rand(0, 35);
-    const defensaRival = rivalPromedio.defensa + rand(0, 25);
-    const diffMia = tiradaMia - defensaRival;
-
-    // Tirada ofensiva visitante vs defensa local
-    const tiradaRival = rivalPromedio.ataque + rand(0, 35);
-    const defensaMia = miPromedio.defensa + rand(0, 25);
-    const diffRival = tiradaRival - defensaMia;
-
-    // Resolver primero la jugada más clara
-    const jugadas = [
-      { lado: "local", diff: diffMia },
-      { lado: "visitante", diff: diffRival },
-    ].sort((a, b) => b.diff - a.diff);
-
-    let huboGol = false;
-    for (const j of jugadas) {
-      if (j.diff > 20 && !huboGol) {
-        if (j.lado === "local") {
-          golesLocal += 1;
-          eventos.push({
-            minuto,
-            tipo: "gol-local",
-            mensaje: `Minuto ${minuto}: ${aplicarTokens(
-              pickOne(NARRACION_GOL_LOCAL),
-              miNombre,
-              minuto
-            )}`,
-            golesLocal,
-            golesVisitante,
-          });
-        } else {
-          golesVisitante += 1;
-          eventos.push({
-            minuto,
-            tipo: "gol-visitante",
-            mensaje: `Minuto ${minuto}: ${aplicarTokens(
-              pickOne(NARRACION_GOL_VISITANTE),
-              rivalNombre,
-              minuto
-            )}`,
-            golesLocal,
-            golesVisitante,
-          });
-        }
-        huboGol = true;
-      }
-    }
-
-    if (huboGol) continue;
-
-    // Si nadie marcó, narrar la mejor ocasión o neutro
-    const mejor = jugadas[0];
-    if (mejor.diff > 8) {
-      const txt =
-        mejor.lado === "local"
-          ? aplicarTokens(pickOne(NARRACION_CHANCE_LOCAL), miNombre, minuto)
-          : aplicarTokens(
-              pickOne(NARRACION_CHANCE_VISITANTE),
-              rivalNombre,
-              minuto
-            );
-      eventos.push({
-        minuto,
-        tipo: mejor.lado === "local" ? "ocasion-local" : "ocasion-visitante",
-        mensaje: txt,
-        golesLocal,
-        golesVisitante,
-      });
-    } else {
-      eventos.push({
-        minuto,
-        tipo: "neutro",
-        mensaje: aplicarTokens(pickOne(NARRACION_NEUTRA), "", minuto),
-        golesLocal,
-        golesVisitante,
-      });
-    }
+    const res = resolverVentana({
+      ventana,
+      miPromedio,
+      rivalPromedio,
+      miNombre,
+      rivalNombre,
+      golesLocal,
+      golesVisitante,
+    });
+    eventos.push(res.evento);
+    golesLocal = res.golesLocal;
+    golesVisitante = res.golesVisitante;
   }
 
-  // Evento final
-  let resultado;
+  // Resultado y evento final
+  let resultado = "empate";
   if (golesLocal > golesVisitante) resultado = "victoria";
   else if (golesLocal < golesVisitante) resultado = "derrota";
-  else resultado = "empate";
 
   eventos.push({
     minuto: 90,
