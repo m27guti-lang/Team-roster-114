@@ -1,50 +1,58 @@
-# Football Manager · Fase 1 — PRD
+# Football Manager · PRD
 
-## Problema original (literal)
+## Problema original (Fase 1, literal)
 > "Actúa como un desarrollador experto en JavaScript y videojuegos. Crea una estructura de datos en un objeto JSON local para un juego de Football Manager. Necesito 4 equipos ficticios. Cada equipo debe tener un nombre, un presupuesto inicial ($10,000,000) y una plantilla de 11 jugadores. Cada jugador debe tener: ID, Nombre, Edad, Posición (POR, DEF, MED, DEL) y 4 atributos con valores del 1 al 99: Ataque, Creación, Defensa y Energía. Por ahora, guarda estos datos en una variable local."
 
+## Problema Fase 2 (literal)
+> "Utilizando la base de datos anterior, crea una interfaz móvil limpia basada en una barra de navegación inferior con 4 pestañas: Plantilla (lista de mis 11 jugadores con sus posiciones y niveles de Energía); Tácticas (selector entre 3 alineaciones 4-4-2, 4-3-3, 3-5-2 que afecte los atributos globales); Mercado (3 jugadores libres generados al azar que pueda fichar si tengo presupuesto); Partido (botón grande 'Jugar Próximo Partido')."
+
 ## Decisiones del usuario
-- Alcance: estructura de datos JSON con UI sencilla de visualización (opción a)
-- Idioma: Español
-- Persistencia: solo variable local JS (opción a) — sin backend ni MongoDB en esta fase
-- Estilo: libre — el diseñador eligió "Performance Pro" (tema oscuro)
+### Fase 1
+- Estructura JSON + UI sencilla, Español, solo variable local, estilo libre
+### Fase 2
+- Selector inicial de equipo (b)
+- Bonus tácticos temáticos (a)
+- Pantalla completa de partido se difiere a Fase 3 (c) → botón actual abre modal "Próximamente en Fase 3"
+- App móvil reemplaza el dashboard desktop (b)
 
 ## Arquitectura
-- Frontend: React + Tailwind + Shadcn/UI + lucide-react
-- Backend: no utilizado en esta fase
-- Datos: `src/data/teams.js` exporta `equipos` (4 equipos × 11 jugadores) y utilidades (`getMediaJugador`, `getMediaEquipo`, `formatoMoneda`)
+- Frontend: React + Tailwind + Shadcn/UI + lucide-react + sonner (toasts)
+- Backend: no utilizado
+- Datos: `src/data/teams.js` (estructura inmutable base)
+- Estado en cliente: `src/pages/MobileApp.jsx` (clona el equipo al seleccionarlo, mantiene `presupuesto`, `formacionId`, `mercado`)
+- Lógica de tácticas: `src/lib/formaciones.js` (`promedioConFormacion`)
+- Generador de agentes libres: `src/lib/freeAgents.js`
 
 ## Personas
-- **Diseñador de juego / dev** — quiere ver la estructura de datos y validar el modelo
-- **Mánager (futuro jugador)** — explora equipos y plantillas
+- **Mánager móvil** — gestiona plantilla, tácticas, fichajes y partido desde el teléfono
 
-## Requisitos centrales (estáticos)
-- 4 equipos ficticios, cada uno con nombre, presupuesto $10,000,000 y 11 jugadores
-- Cada jugador: id, nombre, edad, posición (POR/DEF/MED/DEL), ataque, creación, defensa, energía (1–99)
-- Datos en variable local JS
+## Implementado
+### Fase 1 (2026-02)
+- `src/data/teams.js`: 4 equipos × 11 jugadores, presupuesto $10,000,000, atributos 1–99
+- (Dashboard desktop reemplazado en Fase 2)
 
-## Implementado (2026-02)
-- `src/data/teams.js` con 4 equipos y 44 jugadores totales, todos los atributos en escala 1–99
-- Dashboard táctico en español con:
-  - Sidebar selector de equipos (con media y presupuesto)
-  - Header con nombre, presupuesto formateado, plantilla, ciudad y media del equipo
-  - Tabla densa de plantilla con barras de atributo (rojo/azul/amarillo/verde por atributo)
-  - Panel de ficha del jugador (media global + 4 atributos con barras)
-  - Visor JSON colapsable con botón "Copiar"
-- Tipografía Barlow Condensed + Inter, tema oscuro #0A0A0A
-- `data-testid` en todos los elementos interactivos
+### Fase 2 (2026-02)
+- Pantalla de selección de equipo al iniciar
+- TopBar móvil con nombre del equipo, presupuesto y botón "Cambiar"
+- Bottom-nav fijo con 4 pestañas: Plantilla / Tácticas / Mercado / Partido
+- **Plantilla**: lista de 11 jugadores con posición codificada por color, edad, media y barra de Energía (verde/amarillo/rojo según nivel)
+- **Tácticas**: 3 tarjetas seleccionables (4-4-2, 4-3-3, 3-5-2). Cada formación aplica bonus temáticos a los atributos globales (Ataque/Creación/Defensa/Energía) con visualización de delta (+/–)
+- **Mercado**: 3 agentes libres generados aleatoriamente con perfil sesgado por posición, precio según edad y media. Botón "Fichar" deshabilitado si el presupuesto es insuficiente. Botón "Refrescar" para regenerar el mercado. Toasts sonner para feedback.
+- **Partido**: tarjeta de setup táctico actual + botón grande "Jugar Próximo Partido". Click → modal "Próximamente en Fase 3" con lectura previa (mejor atributo).
+- Bottom nav levantado 64px en mobile para no chocar con el badge "Made with Emergent"
 
 ## Backlog priorizado
-### P0 (Fase 2 — siguiente prompt esperado)
-- Sistema de partidos / simulación
-- Pantalla de comparación de equipos
+### P0 (Fase 3 — esperada)
+- Simulación de partido (rival aleatorio, narración, marcador en vivo, consumo de energía)
+- Recuperación de energía entre partidos
 ### P1
-- Persistencia en MongoDB / localStorage
-- Gestión de fichajes y presupuesto
+- Persistencia (localStorage o MongoDB)
+- Tabla de liga con resultados acumulados
+- Editor de alineación titular vs suplentes
 ### P2
-- Estadísticas de temporada
-- Tabla de liga
-- Sustituciones y formaciones tácticas
+- Estadísticas individuales (goles, asistencias, partidos)
+- Mercado dinámico con ofertas de otros clubes
+- Lesiones y suspensiones
 
 ## Next tasks
-- Esperar prompt 2 del usuario para extender funcionalidad
+- Esperar prompt 3 del usuario (probablemente simulación de partido)
